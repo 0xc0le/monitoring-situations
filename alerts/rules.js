@@ -2,9 +2,10 @@
 import { bansFrom } from '../cuba.js';
 const H = 3600e3, T = Date.parse;
 const et = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
-const CUBA = 'https://cuba.monitoringsituations.xyz', TAIWAN = 'https://taiwan.monitoringsituations.xyz';
+const CUBA = 'https://cuba.monitoringsituations.xyz', TAIWAN = 'https://taiwan.monitoringsituations.xyz', MIDEAST = 'https://mideast.monitoringsituations.xyz';
 const ADVICE = { 1: 'Exercise normal precautions', 2: 'Exercise increased caution', 3: 'Reconsider travel', 4: 'Do not travel' };
 const LEVEL = { none: 'No major operation', pressure: 'Pressure operation', drill: 'Major drill', blockade: 'Blockade', conflict: 'Under attack' };
+const FRONT = { calm: 'No active fighting', tense: 'Tense', attacks: 'Limited attacks', war: 'Open conflict' };
 
 // A ban on US airlines over part of Cuba that leaves Havana out: the one that ends last.
 function smallerBan(news, feed, now) {
@@ -32,6 +33,15 @@ export function cubaFacts({ summary, notams, notices, strikes, alerts, events },
 export function taiwanFacts({ situation }, now) {
   const s = situation, fresh = now - T(s.checked) < 14 * H;
   return { level: fresh && LEVEL[s.level] ? s.level : null, summary: s.summary, url: s.url, advice: ADVICE[s.advisory?.level] ? s.advisory.level : null };
+}
+// Middle East: the headline status, each front's status and each country's US travel advisory level.
+export function mideastFacts({ situation: s }, now) {
+  const fresh = now - T(s.checked) < 14 * H, ok = (x) => fresh && FRONT[x?.level];
+  return {
+    level: ok(s) ? s.level : null, summary: s.summary, url: s.url,
+    fronts: (s.fronts || []).filter(ok).map(({ id, name, level, summary, url }) => ({ id, name, level, summary, url })),
+    advice: Object.fromEntries(Object.entries(s.advisories?.levels || {}).flatMap(([l, c]) => ADVICE[l] ? c.map((n) => [n, +l]) : [])),
+  };
 }
 
 // The same strike can be corrected later: a small move or time change is not a new strike.
@@ -73,6 +83,21 @@ export function taiwanChanges(was, f) {
   if (f.advice && f.advice !== was.advice) step({ advice: f.advice }, was.advice && `The US travel advisory for Taiwan ${f.advice > was.advice ? 'was raised' : 'was lowered'} to Level ${f.advice} of 4: ${ADVICE[f.advice]}.`);
   return out;
 }
+const RANK = { calm: 0, tense: 1, attacks: 2, war: 3 };
+export function mideastChanges(was, f) {
+  const out = []; let s = { ...was };
+  const step = (patch, text) => { s = { ...s, ...patch }; out.push({ text: text && `🌍 MIDDLE EAST: ${text}\n\n${MIDEAST}`, next: s }); };
+  if (f.level && f.level !== was.level) step({ level: f.level }, was.level && `Status between Iran, the US and Israel changed from “${FRONT[was.level]}” to “${FRONT[f.level]}”. ${f.summary}\n\nSource: ${f.url}`);
+  // A front posts only when it reaches or leaves open conflict. Smaller changes are saved quietly.
+  for (const q of f.fronts) { const o = was.fronts?.[q.id]; if (o !== q.level) step({ fronts: { ...s.fronts, [q.id]: q.level } }, o && (q.level === 'war' || o === 'war') && `${q.name}: status ${RANK[q.level] > RANK[o] ? 'raised' : 'lowered'} from “${FRONT[o]}” to “${FRONT[q.level]}”. ${q.summary}\n\nSource: ${q.url}`); }
+  for (const dir of [1, -1]) {
+    const c = Object.entries(f.advice).filter(([n, l]) => was.advice?.[n] && Math.sign(l - was.advice[n]) === dir);
+    if (c.length) step({ advice: { ...s.advice, ...Object.fromEntries(c) } }, `US travel advisories ${dir > 0 ? 'raised' : 'lowered'}: ${c.map(([n, l]) => `${n} to Level ${l} of 4 (${ADVICE[l].toLowerCase()})`).join(', ')}.`);
+  }
+  const fresh = Object.entries(f.advice).filter(([n]) => !was.advice?.[n]); if (fresh.length) step({ advice: { ...s.advice, ...Object.fromEntries(fresh) } }, null);
+  return out;
+}
 // What is already public knowledge when alerts are switched on: saved without posting.
 export const cubaStart = (f) => ({ ban: f.ban, area: f.area, resumed: !!(f.ban && f.landing && T(f.landing.t) > T(f.ban.start)), strikes: f.strikes.map(slim), events: f.events.map(({ date, label }) => ({ date, label })), advice: f.advice, staff: f.staff });
 export const taiwanStart = (f) => ({ level: f.level, advice: f.advice });
+export const mideastStart = (f) => ({ level: f.level, fronts: Object.fromEntries(f.fronts.map((q) => [q.id, q.level])), advice: f.advice });

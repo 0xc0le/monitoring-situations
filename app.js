@@ -1,8 +1,9 @@
 import cuba from './cuba.js';
 import taiwan from './taiwan.js';
+import mideast from './mideast.js';
 
 // To add a situation, write a file like cuba.js and add it to this list.
-const SITUATIONS = [cuba, taiwan];
+const SITUATIONS = [cuba, mideast, taiwan];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PATH = { ok: 'M7 12.5l3.4 3.4L17 9', down: 'M12 7v10M7.5 12.5L12 17l4.5-4.5', stop: 'M8 8l8 8M16 8l-8 8', q: 'M7 12h10' };

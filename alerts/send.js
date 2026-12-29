@@ -2,7 +2,7 @@
 // Started every 15 minutes by the cuba-planes Worker on Cloudflare, with the GitHub timer as a backup.
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { cubaFacts, cubaChanges, cubaStart, taiwanFacts, taiwanChanges, taiwanStart } from './rules.js';
+import { cubaFacts, cubaChanges, cubaStart, taiwanFacts, taiwanChanges, taiwanStart, mideastFacts, mideastChanges, mideastStart } from './rules.js';
 
 const here = (f) => process.env.ALERTS_DIR ? `${process.env.ALERTS_DIR}/${f}` : fileURLToPath(new URL(f, import.meta.url));
 const RAW = process.env.RAW_BASE || 'https://raw.githubusercontent.com/0xc0le', API = process.env.TELEGRAM_BASE || 'https://api.telegram.org', TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim(), MAX = 6;
@@ -28,6 +28,7 @@ if (!state) {
 
 const SITES = {
   cuba: [async () => { const g = (f) => get(`cuba-flight-tracker/main/public/${f}`), [summary, notams, notices, strikes, alerts, events] = await Promise.all(['data/summary.json', 'data/notams.json', 'notices.json', 'strikes.json', 'alerts.json', 'events.json'].map(g)); return cubaFacts({ summary, notams, notices, strikes, alerts, events }, now); }, cubaChanges, cubaStart],
+  mideast: [async () => mideastFacts({ situation: await get('mideast-tracker/main/situation.json') }, now), mideastChanges, mideastStart],
   taiwan: [async () => taiwanFacts({ situation: await get('taiwan-tracker/main/situation.json') }, now), taiwanChanges, taiwanStart],
 };
 let sent = 0;

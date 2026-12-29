@@ -72,3 +72,12 @@ test('sending: welcome once, no repeats, retries after a refusal, never leaks th
   refuse = false; await go(); assert.equal(posts.length, 2); assert.match(posts[1].text, /TAIWAN/); await go(); assert.equal(posts.length, 2);
   await fs.writeFile(dir + '/state.json', '{broken'); assert.equal((await go())[0], 1); assert.equal(posts.length, 2); srv.close();
 });
+test('Middle East: headline, open conflict on a front and travel advice', async () => {
+  const { mideastFacts, mideastChanges, mideastStart } = await import('../alerts/rules.js'), now = Date.parse('2026-12-29T21:00:00Z');
+  const f = (level, yemen, iraq, levels, checked = '2026-12-29T20:00:00Z') => mideastFacts({ situation: { level, checked, summary: 'S.', url: 'https://x.test', fronts: [{ id: 'yemen', name: 'Yemen', level: yemen, summary: 'Y.', url: 'https://y.test' }, { id: 'iraq', name: 'Iraq', level: iraq, summary: 'I.', url: 'https://i.test' }], advisories: { levels } } }, now);
+  const a = { 4: ['Iran'], 3: ['Israel', 'Oman'] }, was = mideastStart(f('attacks', 'war', 'tense', a)), texts = (x) => mideastChanges(was, x).map((c) => c.text).filter(Boolean);
+  assert.deepEqual(mideastChanges(was, f('attacks', 'war', 'tense', a)), []); assert.deepEqual(texts(f('war', 'attacks', 'war', a, '2026-12-28T01:00:00Z')), []);
+  assert.deepEqual(texts(f('attacks', 'war', 'attacks', a)), []); assert.match(texts(f('war', 'war', 'tense', a))[0], /“Limited attacks” to “Open conflict”/);
+  assert.match(texts(f('attacks', 'attacks', 'tense', a))[0], /Yemen: status lowered/);
+  const c = mideastChanges(was, f('attacks', 'war', 'tense', { 4: ['Iran', 'Israel', 'Oman'], 2: ['Egypt'] })); assert.equal(c.filter((x) => x.text).length, 1); assert.match(c[0].text, /raised: Israel to Level 4 of 4 \(do not travel\), Oman/); assert.equal(c.at(-1).next.advice.Egypt, 2);
+});
