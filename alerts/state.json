@@ -1,0 +1,26 @@
+{
+ "saved": "2026-12-29T04:11:25.661Z",
+ "cuba": {
+  "ban": {
+   "start": "2026-12-28T14:35:00Z",
+   "end": "2026-12-29T14:00:00Z",
+   "over": false,
+   "lifted": false
+  },
+  "resumed": false,
+  "strikes": [
+   {
+    "date": "2026-12-28",
+    "time": "2026-12-28T07:00:00Z",
+    "lat": 23.1425,
+    "lon": -82.3409
+   }
+  ],
+  "advice": 2,
+  "staff": "none found"
+ },
+ "taiwan": {
+  "level": "none",
+  "advice": 1
+ }
+}
