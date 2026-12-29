@@ -2,7 +2,7 @@
 import { bansFrom } from '../cuba.js';
 const H = 3600e3, T = Date.parse;
 const et = (t) => new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
-const CUBA = 'https://cuba.monitoringsituations.xyz', TAIWAN = 'https://taiwan.monitoringsituations.xyz', MIDEAST = 'https://mideast.monitoringsituations.xyz';
+const CUBA = 'https://cuba.monitoringsituations.xyz', TAIWAN = 'https://taiwan.monitoringsituations.xyz', MIDEAST = 'https://middleeast.monitoringsituations.xyz';
 const ADVICE = { 1: 'Exercise normal precautions', 2: 'Exercise increased caution', 3: 'Reconsider travel', 4: 'Do not travel' };
 const LEVEL = { none: 'No major operation', pressure: 'Pressure operation', drill: 'Major drill', blockade: 'Blockade', conflict: 'Under attack' };
 const FRONT = { calm: 'No active fighting', tense: 'Tense', attacks: 'Limited attacks', war: 'Open conflict' };

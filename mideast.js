@@ -18,8 +18,8 @@ function latest(events) {
 export default {
   name: 'Middle East SITREP',
   about: 'Iran, Israel and the wider region',
-  link: 'https://mideast.monitoringsituations.xyz/',
-  sites: ['https://raw.githubusercontent.com/0xc0le/mideast-tracker/main/', 'https://mideast.monitoringsituations.xyz/'],
+  link: 'https://middleeast.monitoringsituations.xyz/',
+  sites: ['https://raw.githubusercontent.com/0xc0le/mideast-tracker/main/', 'https://middleeast.monitoringsituations.xyz/'],
   files: ['situation.json'],
   optional: ['events.json'],
   view([s, events], now) {
