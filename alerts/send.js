@@ -1,4 +1,5 @@
 // Posts alerts to the Telegram channel in config.json. Needs the secret TELEGRAM_BOT_TOKEN. Remembers what it has posted in state.json.
+// Started every 15 minutes by the cuba-planes Worker on Cloudflare, with the GitHub timer as a backup.
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { cubaFacts, cubaChanges, cubaStart, taiwanFacts, taiwanChanges, taiwanStart } from './rules.js';
