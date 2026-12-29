@@ -1,7 +1,8 @@
 import cuba from './cuba.js';
+import taiwan from './taiwan.js';
 
 // To add a situation, write a file like cuba.js and add it to this list.
-const SITUATIONS = [cuba];
+const SITUATIONS = [cuba, taiwan];
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PATH = { ok: 'M7 12.5l3.4 3.4L17 9', down: 'M12 7v10M7.5 12.5L12 17l4.5-4.5', stop: 'M8 8l8 8M16 8l-8 8', q: 'M7 12h10' };
@@ -23,7 +24,7 @@ for (const p of SITUATIONS) {
   const el = document.createElement('article');
   el.className = 'card';
   document.getElementById('cards').append(el);
-  let data = null, site = p.sites.at(-1), tried = false, shown = '';
+  let data = null, site = p.link || p.sites.at(-1), tried = false, shown = '';
 
   const draw = () => {
     let v = null;
@@ -45,7 +46,7 @@ for (const p of SITUATIONS) {
       try {
         const need = await Promise.all(p.files.map((f) => get(base + f)));
         const extra = await Promise.all(p.optional.map((f) => get(base + f).catch(() => null)));
-        data = [...need, ...extra]; site = base; break;
+        data = [...need, ...extra]; site = p.link || base; break;
       } catch { /* try the next address */ }
     }
     tried = true; draw();
