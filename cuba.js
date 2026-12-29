@@ -10,7 +10,7 @@ const LEVEL = {
 };
 
 // Notices read directly from the notice system, plus any from news reports that it doesn't already cover.
-function bansFrom(news, feed, now) {
+export function bansFrom(news, feed, now) {
   const T = Date.parse, key = (n) => n.zone || JSON.stringify(n.ring || n.id), next = new Map();
   for (const n of [...(feed.notices || [])].sort((a, b) => a.start.localeCompare(b.start))) if (n.bars || !next.has(n.id + key(n)) && T(n.end) > now) next.set(n.bars ? n.id : n.id + key(n), { ...n, direct: true });
   const direct = [...next.values()];
@@ -18,7 +18,7 @@ function bansFrom(news, feed, now) {
     && !direct.some((d) => !d.standing && n.zone && d.zone === n.zone && T(d.start) < T(n.end) && T(n.start) < T(d.end)));
   return [...direct, ...extra].filter((n) => n.level === 'closed' && n.bars === 'havana');
 }
-function banNow(bans, lastLanding, now) {
+export function banNow(bans, lastLanding, now) {
   const by = (a, b) => b.end.localeCompare(a.end), on = bans.filter((n) => Date.parse(n.start) <= now && now < Date.parse(n.end)).sort(by)[0];
   if (on) return { ...on, active: true };
   const last = bans.filter((n) => Date.parse(n.end) <= now).sort(by)[0];

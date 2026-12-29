@@ -1,0 +1,41 @@
+name: Telegram alerts
+on:
+  schedule:
+    - cron: '9,24,39,54 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['alerts/*.js', 'alerts/config.json', '.github/workflows/alerts.yml']
+permissions:
+  contents: write
+concurrency:
+  group: alerts
+  cancel-in-progress: false
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test
+      - id: send
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: node alerts/send.js
+        continue-on-error: true
+      - name: Remember what was posted
+        run: |
+          [ -f alerts/state.json ] || exit 0
+          git config user.name "situation-alerts"
+          git config user.email "situation-alerts@users.noreply.github.com"
+          git add alerts/state.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Record posted alerts"
+          for i in 1 2 3 4; do git pull --rebase && git push && break; git rebase --abort 2>/dev/null || true; [ $i = 4 ] && exit 1; sleep $((i * 5)); done
+      - if: steps.send.outcome == 'failure'
+        run: exit 1

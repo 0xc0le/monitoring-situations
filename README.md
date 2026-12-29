@@ -16,3 +16,7 @@ If the data can't be loaded, a card says "Status unavailable".
 ## Adding a situation
 
 Write a file like `cuba.js` and add it to `SITUATIONS` in `app.js`.
+
+## Telegram alerts
+
+`alerts/send.js` runs about every 15 minutes in GitHub Actions. It reads both trackers' published data and posts big changes to the channel named in `alerts/config.json`. `alerts/rules.js` decides what counts, and `alerts/state.json` remembers what has been posted. It needs the repo secret `TELEGRAM_BOT_TOKEN` and does nothing until that and the channel are set.

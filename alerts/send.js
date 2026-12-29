@@ -1,0 +1,44 @@
+// Posts alerts to the Telegram channel in config.json. Needs the secret TELEGRAM_BOT_TOKEN. Remembers what it has posted in state.json.
+import fs from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { cubaFacts, cubaChanges, cubaStart, taiwanFacts, taiwanChanges, taiwanStart } from './rules.js';
+
+const here = (f) => process.env.ALERTS_DIR ? `${process.env.ALERTS_DIR}/${f}` : fileURLToPath(new URL(f, import.meta.url));
+const RAW = process.env.RAW_BASE || 'https://raw.githubusercontent.com/0xc0le', API = process.env.TELEGRAM_BASE || 'https://api.telegram.org', TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim(), MAX = 6;
+const read = (f) => fs.readFile(here(f), 'utf8').then(JSON.parse);
+const get = async (u) => { const r = await fetch(`${RAW}/${u}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); };
+
+async function post(chat, text) {
+  let r, d;
+  try { r = await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, link_preview_options: { is_disabled: true } }), signal: AbortSignal.timeout(20000) }); d = await r.json(); }
+  catch { throw new Error('Telegram could not be reached'); }       // the original error can contain the token, so it is never shown
+  if (!d?.ok) throw new Error(`Telegram refused the message: ${String(d?.description || r.status).replaceAll(TOKEN, '***')}`);
+}
+
+const { channel } = await read('config.json');
+if (!TOKEN || !channel) { console.log(`Not set up yet: ${TOKEN ? '' : 'the TELEGRAM_BOT_TOKEN secret is missing. '}${channel ? '' : 'no channel in alerts/config.json.'}`); process.exit(0); }
+const chat = '@' + channel.replace(/^@/, ''), now = Date.now();
+let state = await read('state.json').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });     // a damaged file must not repost everything
+const save = async () => { state.saved = new Date().toISOString(); await fs.writeFile(here('state.json'), JSON.stringify(state, null, 1) + '\n'); };
+if (!state) {
+  await post(chat, 'Alerts are on. This channel posts when something big changes on the Cuba or Taiwan tracker, such as an FAA flight ban, a confirmed strike, a change in status or a new US travel advisory level.\n\nPosts can arrive minutes to hours after the news. Don’t rely on them for your safety.\n\nhttps://monitoringsituations.xyz');
+  state = {}; await save(); console.log('Welcome message posted');
+}
+
+const SITES = {
+  cuba: [async () => { const g = (f) => get(`cuba-flight-tracker/main/public/${f}`), [summary, notams, notices, strikes, alerts] = await Promise.all(['data/summary.json', 'data/notams.json', 'notices.json', 'strikes.json', 'alerts.json'].map(g)); return cubaFacts({ summary, notams, notices, strikes, alerts }, now); }, cubaChanges, cubaStart],
+  taiwan: [async () => taiwanFacts({ situation: await get('taiwan-tracker/main/situation.json') }, now), taiwanChanges, taiwanStart],
+};
+let sent = 0;
+for (const [name, [load, diff, start]] of Object.entries(SITES)) {
+  try {
+    const f = await load();
+    if (!state[name]) { state[name] = start(f); await save(); console.log(`${name}: starting point saved`); continue; }
+    for (const c of diff(state[name], f)) {
+      if (c.text) { if (sent >= MAX) { console.log('Stopped: too many alerts in one run'); process.exitCode = 1; break; } await post(chat, c.text); sent++; console.log(`${name}: posted: ${c.text.split('\n')[0]}`); }
+      state[name] = c.next; await save();
+    }
+  } catch (e) { console.log(`${name}: ${e.message}`); process.exitCode = 1; }
+}
+if (now - Date.parse(state.saved) > 14 * 864e5) await save();   // GitHub switches off timers in repos with no activity for 60 days
+console.log(`Checked. ${sent} posted.`);
