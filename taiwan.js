@@ -3,7 +3,7 @@ const TZ = 'America/New_York', H = 3600e3;
 const time = (t, o = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) => new Date(t).toLocaleString('en-US', { timeZone: TZ, ...o });
 const day = (d, o = { month: 'short', day: 'numeric' }) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', ...o });
 const LEVEL = {
-  none: ['No major operation', '--good', 'ok'], pressure: ['Pressure operation', '--warning', 'down'], drill: ['Major drill', '--serious', 'down'],
+  none: ['No major operation', '--good', 'ok'], pressure: ['Pressure operation', '--warning', 'alert'], drill: ['Major drill', '--serious', 'alert'],
   blockade: ['Blockade', '--critical', 'stop'], conflict: ['Under attack', '--critical', 'stop'],
 };
 function status(s, now = Date.now()) {

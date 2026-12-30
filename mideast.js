@@ -3,7 +3,7 @@ const TZ = 'America/New_York', H = 3600e3;
 const time = (t, o = { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) => new Date(t).toLocaleString('en-US', { timeZone: TZ, ...o });
 const day = (d, o = { month: 'short', day: 'numeric' }) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', ...o });
 const LEVEL = {
-  calm: ['No active fighting', '--good', 'ok'], tense: ['Tense', '--warning', 'down'], attacks: ['Limited attacks', '--serious', 'down'], war: ['Open conflict', '--critical', 'stop'],
+  calm: ['No active fighting', '--good', 'ok'], tense: ['Tense', '--warning', 'alert'], attacks: ['Limited attacks', '--serious', 'alert'], war: ['Open conflict', '--critical', 'stop'],
 };
 function status(s, now = Date.now()) {
   const age = (now - Date.parse(s.checked)) / H, known = LEVEL[s.level];
