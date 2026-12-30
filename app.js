@@ -32,11 +32,10 @@ for (const p of SITUATIONS) {
     try { v = data && p.view(data, Date.now()); } catch (e) { console.error(e); }
     // Never let missing data look like good news.
     v ||= tried ? { label: 'Status unavailable', color: '--ink2', icon: 'q', why: 'The latest data didn’t load. Open the tracker, or try again in a few minutes.' } : null;
-    const html = `<h2>${esc(p.name)}</h2><p class="about">${esc(p.about)}</p>` + (v ? `
+    const html = `<a class="row" href="${esc(site)}"><h2>${esc(p.name)}</h2>` + (v ? `
       <p class="lvl">${icon(v.icon, v.color)}<span>${esc(v.label)}</span></p>
-      <p class="why">${v.what ? `<b>${esc(v.what)}.</b> ` : ''}${esc(v.why)}</p>
-      ${v.latest ? `<p class="latest"><span>Latest event · ${esc(v.latest.when)}</span><b>${esc(v.latest.label)}</b><span>${esc(v.latest.basis)}</span></p>` : ''}` : '<p class="why">Loading status…</p>') +
-      `<div class="foot"><a class="open" href="${esc(site)}">Open ${esc(p.name)}</a>${v?.asOf ? `<p class="meta">${esc(v.asOf)}</p>` : ''}</div>`;
+      ${v.what ? `<p class="meta">${esc(v.what)}</p>` : ''}
+      <p class="latest">${v.latest ? `<b>${esc(v.latest.label)}</b><span>${esc(v.latest.when)}</span>` : esc(v.why)}</p>` : '<p class="meta">Loading status…</p>') + '<svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></a>';
     if (html === shown) return;
     el.innerHTML = shown = html;
     el.style.setProperty('--s', `var(${v?.color || '--axis'})`);
