@@ -15,9 +15,10 @@ function smallerBan(news, feed, now) {
 // A current FAA prohibition that nobody has sorted yet. Until it is, don't say that a ban ended without a replacement.
 const unsorted = (news, feed, now) => (feed.review || []).some((x) => x.location === 'KICZ' && /PROHIBIT/i.test(x.text) && T(x.end) > now && now - T(x.start) < 7 * 24 * H && ![...(news.notices || []), ...(feed.notices || [])].some((k) => k.id === x.id));
 
-export function cubaFacts({ summary, notams, notices, strikes, alerts, events }, now) {
+// Travel advice read from the State Department's feed comes first. The copy kept by hand is the fallback.
+export function cubaFacts({ summary, notams, notices, strikes, alerts, events, travel }, now) {
   const last = bansFrom(notices, notams, now).sort((a, b) => b.end.localeCompare(a.end))[0];
-  const staff = alerts?.embassyStaff, wait = unsorted(notices, notams, now), area = smallerBan(notices, notams, now);
+  const T1 = travel?.places?.Cuba, level = T1?.level ?? alerts?.advisory?.level, staff = T1 && T1.staff !== 'none found' ? T1.staff : alerts?.embassyStaff, wait = unsorted(notices, notams, now), area = smallerBan(notices, notams, now);
   return {
     // over is only true once the notices were read again after the end time, so an extension isn't missed.
     ban: last ? { start: last.start, end: last.end, over: !wait && T(last.end) <= now && T(notams.checked) > T(last.end), lifted: !!last.lifted } : null,
@@ -26,21 +27,21 @@ export function cubaFacts({ summary, notams, notices, strikes, alerts, events },
     strikes: (strikes?.strikes || []).filter((q) => q.place && T(q.time || q.date + 'T05:00:00Z') <= now && now - T(q.time || q.date) < 4 * 24 * H),
     // Military and diplomatic timeline entries marked as major. Strikes, FAA bans and travel advisories have posts of their own.
     events: (events || []).filter((e) => e.major === true && ['military', 'diplomacy'].includes(e.kind) && e.label && e.detail && !/travel advisory/i.test(e.label) && now - T(e.date + 'T05:00:00Z') < 3 * 24 * H && T(e.date) <= now),
-    advice: ADVICE[alerts?.advisory?.level] ? alerts.advisory.level : null,
+    advice: ADVICE[level] ? level : null,
     staff: ['none found', 'authorized departure', 'ordered departure'].includes(staff) ? staff : null,
   };
 }
-export function taiwanFacts({ situation }, now) {
-  const s = situation, fresh = now - T(s.checked) < 14 * H;
-  return { level: fresh && LEVEL[s.level] ? s.level : null, summary: s.summary, url: s.url, advice: ADVICE[s.advisory?.level] ? s.advisory.level : null };
+export function taiwanFacts({ situation, travel }, now) {
+  const s = situation, level = travel?.places?.Taiwan?.level ?? s.advisory?.level, fresh = now - T(s.checked) < 14 * H;
+  return { level: fresh && LEVEL[s.level] ? s.level : null, summary: s.summary, url: s.url, advice: ADVICE[level] ? level : null };
 }
 // Middle East: the headline status, each front's status and each country's US travel advisory level.
-export function mideastFacts({ situation: s }, now) {
+export function mideastFacts({ situation: s, travel }, now) {
   const fresh = now - T(s.checked) < 14 * H, ok = (x) => fresh && FRONT[x?.level];
   return {
     level: ok(s) ? s.level : null, summary: s.summary, url: s.url,
     fronts: (s.fronts || []).filter(ok).map(({ id, name, level, summary, url }) => ({ id, name, level, summary, url })),
-    advice: Object.fromEntries(Object.entries(s.advisories?.levels || {}).flatMap(([l, c]) => ADVICE[l] ? c.map((n) => [n, +l]) : [])),
+    advice: travel?.places ? Object.fromEntries(Object.entries(travel.places).filter(([, a]) => ADVICE[a.level]).map(([n, a]) => [n, a.level])) : Object.fromEntries(Object.entries(s.advisories?.levels || {}).flatMap(([l, c]) => ADVICE[l] ? c.map((n) => [n, +l]) : [])),
   };
 }
 

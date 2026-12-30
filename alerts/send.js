@@ -7,6 +7,7 @@ import { cubaFacts, cubaChanges, cubaStart, taiwanFacts, taiwanChanges, taiwanSt
 const here = (f) => process.env.ALERTS_DIR ? `${process.env.ALERTS_DIR}/${f}` : fileURLToPath(new URL(f, import.meta.url));
 const RAW = process.env.RAW_BASE || 'https://raw.githubusercontent.com/0xc0le', API = process.env.TELEGRAM_BASE || 'https://api.telegram.org', TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim(), MAX = 6;
 const read = (f) => fs.readFile(here(f), 'utf8').then(JSON.parse);
+const maybe = (u) => get(u).catch(() => null);
 const get = async (u) => { const r = await fetch(`${RAW}/${u}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); };
 
 async function post(chat, text) {
@@ -27,9 +28,9 @@ if (!state) {
 }
 
 const SITES = {
-  cuba: [async () => { const g = (f) => get(`cuba-flight-tracker/main/public/${f}`), [summary, notams, notices, strikes, alerts, events] = await Promise.all(['data/summary.json', 'data/notams.json', 'notices.json', 'strikes.json', 'alerts.json', 'events.json'].map(g)); return cubaFacts({ summary, notams, notices, strikes, alerts, events }, now); }, cubaChanges, cubaStart],
-  mideast: [async () => mideastFacts({ situation: await get('mideast-tracker/main/situation.json') }, now), mideastChanges, mideastStart],
-  taiwan: [async () => taiwanFacts({ situation: await get('taiwan-tracker/main/situation.json') }, now), taiwanChanges, taiwanStart],
+  cuba: [async () => { const g = (f) => get(`cuba-flight-tracker/main/public/${f}`), [summary, notams, notices, strikes, alerts, events] = await Promise.all(['data/summary.json', 'data/notams.json', 'notices.json', 'strikes.json', 'alerts.json', 'events.json'].map(g)); return cubaFacts({ summary, notams, notices, strikes, alerts, events, travel: await maybe('cuba-flight-tracker/main/public/data/travel.json') }, now); }, cubaChanges, cubaStart],
+  mideast: [async () => mideastFacts({ situation: await get('mideast-tracker/main/situation.json'), travel: await maybe('mideast-tracker/main/data/travel.json') }, now), mideastChanges, mideastStart],
+  taiwan: [async () => taiwanFacts({ situation: await get('taiwan-tracker/main/situation.json'), travel: await maybe('taiwan-tracker/main/data/travel.json') }, now), taiwanChanges, taiwanStart],
 };
 let sent = 0;
 for (const [name, [load, diff, start]] of Object.entries(SITES)) {

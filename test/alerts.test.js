@@ -47,6 +47,11 @@ test('major military and diplomatic events post once; flights and minor events n
   assert.equal(t.length, 2); assert.match(t[0], /CUBA: US and Cuba open direct talks\. What happened\.\n\nOfficially confirmed\. Source/); assert.match(t[1], /Reported by news media/);
   assert.deepEqual(go(s, [e('US and Cuba open direct talks in Mexico'), e('Warship moves', { kind: 'military' })])[0], []); assert.equal(go(s, [e('Cuba expels US envoy')])[0].length, 1);
 });
+test('the State Department feed comes before the copy kept by hand', async () => {
+  const { mideastFacts } = await import('../alerts/rules.js'), n = '2026-12-29T08:00:00Z', travel = { places: { Cuba: { level: 4, staff: 'ordered departure' }, Taiwan: { level: 2 }, Iran: { level: 4 } } };
+  const c = cubaFacts({ ...data({ checked: n, advice: 3 }), travel }, at(n)); assert.deepEqual([c.advice, c.staff], [4, 'ordered departure']);
+  assert.equal(taiwanFacts({ situation: { level: 'none', checked: n, advisory: { level: 1 } }, travel }, at(n)).advice, 2); assert.equal(mideastFacts({ situation: { level: 'tense', checked: n }, travel }, at(n)).advice.Iran, 4);
+});
 test('advisory and embassy', () => {
   const [t] = run(start, '2026-12-29T08:00:00Z', { advice: 4, staff: 'ordered departure' }); assert.equal(t.length, 2); assert.match(t[0], /raised to Level 4 of 4: Do not travel/); assert.match(t[1], /ordered embassy staff/);
 });
