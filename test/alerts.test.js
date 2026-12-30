@@ -23,6 +23,17 @@ test('extension seen only after the old end time reads as a new ban, not a repea
   const [, s] = run(start, '2026-12-29T15:10:00Z'), B = ban('A61', '2026-12-29T14:00:00Z', '2026-12-30T14:00:00Z'), [t] = run(s, '2026-12-29T15:40:00Z', { bans: [A, B] });
   assert.equal(t.length, 1); assert.match(t[0], /has barred.*Dec 30/);
 });
+test('a ban narrowed to part of Cuba is announced, extended and ended', () => {
+  const part = (id, s, e, title = 'US airlines barred from eastern Cuba') => ({ id, title, ring: [[0, 0]], level: 'closed', start: s, end: e }), P = part('A62', '2026-12-29T13:43:00Z', '2026-12-30T19:00:00Z');
+  const go = (was, now, small, review = []) => { const d = data({ checked: now }); d.notices = { checked: now, notices: small }; d.notams.review = review; const c = cubaChanges(was, cubaFacts(d, at(now))); return [c.filter((x) => x.text).map((x) => x.text), c.at(-1)?.next || was]; };
+  const [t, s] = go(start, '2026-12-29T14:20:00Z', [P]); assert.equal(t.length, 1); assert.match(t[0], /narrowed.*ended Tue, Dec 29, 9:00 AM ET.*eastern Cuba until Wed, Dec 30, 2:00 PM ET.*not cover Havana/); assert.deepEqual(go(s, '2026-12-29T14:35:00Z', [P])[0], []);
+  // Added after the end of the wider ban was already announced
+  const late = run(start, '2026-12-29T15:10:00Z')[1], [u] = go(late, '2026-12-29T15:20:00Z', [P]); assert.equal(u.length, 1); assert.match(u[0], /smaller ban in place: US airlines barred from eastern Cuba/);
+  const [v, w] = go(s, '2026-12-30T18:00:00Z', [P, part('A63', '2026-12-30T17:00:00Z', '2026-12-31T19:00:00Z')]); assert.equal(v.length, 1); assert.match(v[0], /extended.*Dec 31/);
+  assert.match(go(s, '2026-12-30T19:20:00Z', [P])[0][0], /smaller ban ended Wed, Dec 30/); assert.deepEqual(go(w, '2026-12-30T19:20:00Z', [P, part('A63', '2026-12-30T17:00:00Z', '2026-12-31T19:00:00Z')])[0], []);
+  // A new FAA prohibition that is not sorted yet holds back "no extension was found"
+  const R = [{ id: 'A62', location: 'KICZ', start: P.start, end: P.end, text: 'PROHIBITED FROM OPERATING' }]; assert.deepEqual(go(start, '2026-12-29T14:20:00Z', [], R)[0], []); assert.equal(go(start, '2026-12-29T14:20:00Z', [P], R)[0].length, 1);
+});
 test('strikes: new one alerts, a correction does not', () => {
   const q = { place: 'Shipyard', date: '2026-12-29', time: '2026-12-29T07:00:00Z', lat: 23.14, lon: -82.34, by: 'US airstrike', detail: 'Hit.', url: 'https://x.test' };
   const [t, s] = run(start, '2026-12-29T08:00:00Z', { strikes: [q] }); assert.equal(t.length, 1); assert.match(t[0], /US airstrike confirmed at: Shipyard/);

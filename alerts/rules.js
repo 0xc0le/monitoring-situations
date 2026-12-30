@@ -6,12 +6,21 @@ const CUBA = 'https://cuba.monitoringsituations.xyz', TAIWAN = 'https://taiwan.m
 const ADVICE = { 1: 'Exercise normal precautions', 2: 'Exercise increased caution', 3: 'Reconsider travel', 4: 'Do not travel' };
 const LEVEL = { none: 'No major operation', pressure: 'Pressure operation', drill: 'Major drill', blockade: 'Blockade', conflict: 'Under attack' };
 
+// A ban on US airlines over part of Cuba that leaves Havana out: the one that ends last.
+function smallerBan(news, feed, now) {
+  const n = [...(news.notices || []), ...(feed.notices || [])].filter((x) => x.level === 'closed' && x.bars !== 'havana' && x.title && T(x.start) <= now + 24 * H).sort((a, b) => b.end.localeCompare(a.end))[0];
+  return n ? { title: n.title, end: n.end, over: T(n.end) <= now && T(feed.checked) > T(n.end) && T(news.checked) > T(n.end) } : null;
+}
+// A current FAA prohibition that nobody has sorted yet. Until it is, don't say that a ban ended without a replacement.
+const unsorted = (news, feed, now) => (feed.review || []).some((x) => x.location === 'KICZ' && /PROHIBIT/i.test(x.text) && T(x.end) > now && now - T(x.start) < 7 * 24 * H && ![...(news.notices || []), ...(feed.notices || [])].some((k) => k.id === x.id));
+
 export function cubaFacts({ summary, notams, notices, strikes, alerts }, now) {
   const last = bansFrom(notices, notams, now).sort((a, b) => b.end.localeCompare(a.end))[0];
-  const staff = alerts?.embassyStaff;
+  const staff = alerts?.embassyStaff, wait = unsorted(notices, notams, now), area = smallerBan(notices, notams, now);
   return {
     // over is only true once the notices were read again after the end time, so an extension isn't missed.
-    ban: last ? { start: last.start, end: last.end, over: T(last.end) <= now && T(notams.checked) > T(last.end), lifted: !!last.lifted } : null,
+    ban: last ? { start: last.start, end: last.end, over: !wait && T(last.end) <= now && T(notams.checked) > T(last.end), lifted: !!last.lifted } : null,
+    area: area && { ...area, over: area.over && !wait },
     landing: summary.status?.lastLanding || null,
     strikes: (strikes?.strikes || []).filter((q) => q.place && T(q.time || q.date + 'T05:00:00Z') <= now && now - T(q.time || q.date) < 4 * 24 * H),
     advice: ADVICE[alerts?.advisory?.level] ? alerts.advisory.level : null,
@@ -31,13 +40,20 @@ const slim = ({ date, time, lat, lon }) => ({ date, time, lat, lon });
 export function cubaChanges(was, f) {
   const out = []; let s = { ...was };
   const step = (patch, text) => { s = { ...s, ...patch }; out.push({ text: text && `🇨🇺 CUBA: ${text}\n\n${CUBA}`, next: s }); };
-  const b = f.ban, o = was.ban;
+  const b = f.ban, o = was.ban, a = f.area, left = a && !a.over && T(a.end) > (o ? T(o.end) : 0) ? `${a.title} until ${et(a.end)}. That ban does not cover Havana.` : '';
   if (b && !b.over && !b.lifted) {
     if (!o || o.over) { if (!o || T(b.end) > T(o.end)) step({ ban: b, resumed: false }, `The FAA has barred US airlines from Cuban airspace until ${et(b.end)}. It can be extended or lifted early.`); }
     else if (Math.abs(T(b.end) - T(o.end)) > 10 * 60e3) step({ ban: { ...b, start: o.start } }, `The FAA ban on US airlines in Cuban airspace has been ${T(b.end) > T(o.end) ? 'extended' : 'shortened'}. It now runs until ${et(b.end)}.`);
   } else if (b && b.over && o && !o.over) {
-    step({ ban: { ...b, start: o.start } }, b.lifted ? `The FAA ban on US airlines in Cuban airspace was lifted ${et(b.end)}. Airlines may still take time to resume flights.` : `The FAA ban on US airlines in Cuban airspace ended ${et(b.end)}, and no extension was found at the latest check. Airlines may still take time to resume flights.`);
+    if (left) step({ ban: { ...b, start: o.start }, area: a }, `The FAA has narrowed its ban. The one on all Cuban airspace ${b.lifted ? 'was lifted' : 'ended'} ${et(b.end)}, but a smaller one remains: ${left}`);
+    else step({ ban: { ...b, start: o.start } }, b.lifted ? `The FAA ban on US airlines in Cuban airspace was lifted ${et(b.end)}. Airlines may still take time to resume flights.` : `The FAA ban on US airlines in Cuban airspace ended ${et(b.end)}, and no extension was found at the latest check. Airlines may still take time to resume flights.`);
   }
+  const p = s.area;
+  if (a && !a.over && !(b && !b.over)) {       // while Havana is barred too, the wider ban is the news
+    if (!p || p.over) step({ area: a }, `The FAA has a smaller ban in place: ${left || `${a.title} until ${et(a.end)}.`}`);
+    else if (p.title !== a.title) step({ area: a }, `The FAA has changed its smaller ban. Now: ${a.title} until ${et(a.end)}. It does not cover Havana.`);
+    else if (Math.abs(T(a.end) - T(p.end)) > 10 * 60e3) step({ area: a }, `The FAA’s smaller ban has been ${T(a.end) > T(p.end) ? 'extended' : 'shortened'}: ${a.title} until ${et(a.end)}. It does not cover Havana.`);
+  } else if (a?.over && p && !p.over) step({ area: a }, b && !b.over ? null : `The FAA’s smaller ban ended ${et(a.end)}, and no extension was found at the latest check. It was: ${a.title}.`);
   if (f.landing && s.ban && !s.resumed && T(f.landing.t) > T(s.ban.start)) step({ resumed: true }, `A US airline has landed in Havana for the first time since the FAA ban began: ${f.landing.carrier} ${f.landing.ident} from ${f.landing.from}, ${et(f.landing.t)}.`);
   for (const q of f.strikes) if (!(s.strikes || []).some((k) => sameStrike(k, q))) step({ strikes: [...(s.strikes || []), slim(q)].slice(-50) }, `${q.by || 'Reported strike'} confirmed at: ${q.place}${q.time ? `, ${q.approx ? 'about ' : ''}${et(q.time)}` : ''}. ${q.detail}\n\nSource: ${q.url}`);
   if (f.advice && f.advice !== was.advice) step({ advice: f.advice }, was.advice && `The US travel advisory for Cuba ${f.advice > was.advice ? 'was raised' : 'was lowered'} to Level ${f.advice} of 4: ${ADVICE[f.advice]}.`);
@@ -52,5 +68,5 @@ export function taiwanChanges(was, f) {
   return out;
 }
 // What is already public knowledge when alerts are switched on: saved without posting.
-export const cubaStart = (f) => ({ ban: f.ban, resumed: !!(f.ban && f.landing && T(f.landing.t) > T(f.ban.start)), strikes: f.strikes.map(slim), advice: f.advice, staff: f.staff });
+export const cubaStart = (f) => ({ ban: f.ban, area: f.area, resumed: !!(f.ban && f.landing && T(f.landing.t) > T(f.ban.start)), strikes: f.strikes.map(slim), advice: f.advice, staff: f.staff });
 export const taiwanStart = (f) => ({ level: f.level, advice: f.advice });
