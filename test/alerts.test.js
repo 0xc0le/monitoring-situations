@@ -40,6 +40,13 @@ test('strikes: new one alerts, a correction does not', () => {
   assert.deepEqual(run(s, '2026-12-29T09:00:00Z', { strikes: [{ ...q, place: 'Shipyard, Havana', time: '2026-12-29T07:10:00Z', lat: 23.15 }] })[0], []);
   assert.equal(run(s, '2026-12-29T13:00:00Z', { strikes: [q, { ...q, time: '2026-12-29T12:00:00Z' }] })[0].length, 1);
 });
+test('major military and diplomatic events post once; flights and minor events never', () => {
+  const now = '2026-12-29T20:00:00Z', e = (label, o) => ({ date: '2026-12-29', kind: 'diplomacy', basis: 'official', major: true, label, detail: 'What happened.', url: 'https://x.test', ...o });
+  const go = (was, events) => { const c = cubaChanges(was, cubaFacts({ ...data({ checked: '2026-12-29T13:00:00Z' }), events }, at(now))); return [c.filter((x) => x.text).map((x) => x.text), c.at(-1)?.next || was]; };
+  const [t, s] = go(start, [e('US and Cuba open direct talks'), e('Warship moves', { kind: 'military', basis: 'reported' }), e('American pauses flights', { kind: 'flights' }), e('Leaders speak by phone', { major: undefined }), e('US raises Cuba travel advisory to Level 4'), e('Old news', { date: '2026-12-20' })]);
+  assert.equal(t.length, 2); assert.match(t[0], /CUBA: US and Cuba open direct talks\. What happened\.\n\nOfficially confirmed\. Source/); assert.match(t[1], /Reported by news media/);
+  assert.deepEqual(go(s, [e('US and Cuba open direct talks in Mexico'), e('Warship moves', { kind: 'military' })])[0], []); assert.equal(go(s, [e('Cuba expels US envoy')])[0].length, 1);
+});
 test('advisory and embassy', () => {
   const [t] = run(start, '2026-12-29T08:00:00Z', { advice: 4, staff: 'ordered departure' }); assert.equal(t.length, 2); assert.match(t[0], /raised to Level 4 of 4: Do not travel/); assert.match(t[1], /ordered embassy staff/);
 });
@@ -53,7 +60,7 @@ test('sending: welcome once, no repeats, retries after a refusal, never leaks th
   const srv = http.createServer((q, r) => {
     if (q.url.startsWith('/bot')) { let b = ''; q.on('data', (d) => b += d).on('end', () => { if (refuse) { r.writeHead(403); return r.end(`{"ok":false,"description":"bad token SECRET123"}`); } posts.push(JSON.parse(b)); r.end('{"ok":true}'); }); return; }
     const now = new Date().toISOString(), d = data({ checked: now, bans: [] }), f = q.url.split('/').at(-1);
-    r.end(JSON.stringify(f === 'situation.json' ? { level, checked: now, summary: 'S.', url: 'https://x.test', advisory: { level: 1 } } : { 'summary.json': d.summary, 'notams.json': d.notams, 'notices.json': d.notices, 'strikes.json': d.strikes, 'alerts.json': d.alerts }[f]));
+    r.end(JSON.stringify(f === 'situation.json' ? { level, checked: now, summary: 'S.', url: 'https://x.test', advisory: { level: 1 } } : { 'summary.json': d.summary, 'notams.json': d.notams, 'notices.json': d.notices, 'strikes.json': d.strikes, 'alerts.json': d.alerts, 'events.json': [] }[f]));
   });
   await new Promise((r) => srv.listen(0, r)); const b = `http://localhost:${srv.address().port}`, dir = await fs.mkdtemp(path.join(os.tmpdir(), 'al-'));
   const go = (env = {}) => new Promise((r) => execFile(process.execPath, [new URL('../alerts/send.js', import.meta.url).pathname], { env: { ...process.env, ALERTS_DIR: dir, RAW_BASE: b, TELEGRAM_BASE: b, TELEGRAM_BOT_TOKEN: 'SECRET123', ...env } }, (e, o, x) => r([e?.code || 0, o + x])));

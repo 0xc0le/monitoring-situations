@@ -14,7 +14,7 @@ function smallerBan(news, feed, now) {
 // A current FAA prohibition that nobody has sorted yet. Until it is, don't say that a ban ended without a replacement.
 const unsorted = (news, feed, now) => (feed.review || []).some((x) => x.location === 'KICZ' && /PROHIBIT/i.test(x.text) && T(x.end) > now && now - T(x.start) < 7 * 24 * H && ![...(news.notices || []), ...(feed.notices || [])].some((k) => k.id === x.id));
 
-export function cubaFacts({ summary, notams, notices, strikes, alerts }, now) {
+export function cubaFacts({ summary, notams, notices, strikes, alerts, events }, now) {
   const last = bansFrom(notices, notams, now).sort((a, b) => b.end.localeCompare(a.end))[0];
   const staff = alerts?.embassyStaff, wait = unsorted(notices, notams, now), area = smallerBan(notices, notams, now);
   return {
@@ -23,6 +23,8 @@ export function cubaFacts({ summary, notams, notices, strikes, alerts }, now) {
     area: area && { ...area, over: area.over && !wait },
     landing: summary.status?.lastLanding || null,
     strikes: (strikes?.strikes || []).filter((q) => q.place && T(q.time || q.date + 'T05:00:00Z') <= now && now - T(q.time || q.date) < 4 * 24 * H),
+    // Military and diplomatic timeline entries marked as major. Strikes, FAA bans and travel advisories have posts of their own.
+    events: (events || []).filter((e) => e.major === true && ['military', 'diplomacy'].includes(e.kind) && e.label && e.detail && !/travel advisory/i.test(e.label) && now - T(e.date + 'T05:00:00Z') < 3 * 24 * H && T(e.date) <= now),
     advice: ADVICE[alerts?.advisory?.level] ? alerts.advisory.level : null,
     staff: ['none found', 'authorized departure', 'ordered departure'].includes(staff) ? staff : null,
   };
@@ -34,6 +36,9 @@ export function taiwanFacts({ situation }, now) {
 
 // The same strike can be corrected later: a small move or time change is not a new strike.
 const sameStrike = (a, b) => a.date === b.date && Math.abs(a.lat - b.lat) < .1 && Math.abs(a.lon - b.lon) < .1 && !(a.time && b.time && Math.abs(T(a.time) - T(b.time)) > 3 * H);
+// An event can be reworded later: most of the same words on the same date is not a new event.
+const words = (s) => new Set(String(s).toLowerCase().match(/[\p{L}\d]{3,}/gu));
+const sameEvent = (a, b) => { if (a.date !== b.date) return false; const x = words(a.label), y = words(b.label), n = [...x].filter((w) => y.has(w)).length; return n / Math.max(1, Math.min(x.size, y.size)) >= .6; };
 const slim = ({ date, time, lat, lon }) => ({ date, time, lat, lon });
 
 // Each change is { text, next }: next is the state to save once the text has been posted. A missing text means save quietly.
@@ -56,6 +61,7 @@ export function cubaChanges(was, f) {
   } else if (a?.over && p && !p.over) step({ area: a }, b && !b.over ? null : `The FAA’s smaller ban ended ${et(a.end)}, and no extension was found at the latest check. It was: ${a.title}.`);
   if (f.landing && s.ban && !s.resumed && T(f.landing.t) > T(s.ban.start)) step({ resumed: true }, `A US airline has landed in Havana for the first time since the FAA ban began: ${f.landing.carrier} ${f.landing.ident} from ${f.landing.from}, ${et(f.landing.t)}.`);
   for (const q of f.strikes) if (!(s.strikes || []).some((k) => sameStrike(k, q))) step({ strikes: [...(s.strikes || []), slim(q)].slice(-50) }, `${q.by || 'Reported strike'} confirmed at: ${q.place}${q.time ? `, ${q.approx ? 'about ' : ''}${et(q.time)}` : ''}. ${q.detail}\n\nSource: ${q.url}`);
+  for (const e of f.events) if (!(s.events || []).some((k) => sameEvent(k, e))) step({ events: [...(s.events || []), { date: e.date, label: e.label }].slice(-60) }, `${e.label}. ${e.detail}\n\n${e.basis === 'official' ? 'Officially confirmed' : 'Reported by news media'}. Source: ${e.url}`);
   if (f.advice && f.advice !== was.advice) step({ advice: f.advice }, was.advice && `The US travel advisory for Cuba ${f.advice > was.advice ? 'was raised' : 'was lowered'} to Level ${f.advice} of 4: ${ADVICE[f.advice]}.`);
   if (f.staff && f.staff !== was.staff) step({ staff: f.staff }, was.staff && (f.staff === 'none found' ? null : `The US has ${f.staff === 'ordered departure' ? 'ordered embassy staff to leave Cuba' : 'authorized embassy staff to leave Cuba voluntarily'}.`));
   return out;
@@ -68,5 +74,5 @@ export function taiwanChanges(was, f) {
   return out;
 }
 // What is already public knowledge when alerts are switched on: saved without posting.
-export const cubaStart = (f) => ({ ban: f.ban, area: f.area, resumed: !!(f.ban && f.landing && T(f.landing.t) > T(f.ban.start)), strikes: f.strikes.map(slim), advice: f.advice, staff: f.staff });
+export const cubaStart = (f) => ({ ban: f.ban, area: f.area, resumed: !!(f.ban && f.landing && T(f.landing.t) > T(f.ban.start)), strikes: f.strikes.map(slim), events: f.events.map(({ date, label }) => ({ date, label })), advice: f.advice, staff: f.staff });
 export const taiwanStart = (f) => ({ level: f.level, advice: f.advice });

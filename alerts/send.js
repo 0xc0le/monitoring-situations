@@ -27,7 +27,7 @@ if (!state) {
 }
 
 const SITES = {
-  cuba: [async () => { const g = (f) => get(`cuba-flight-tracker/main/public/${f}`), [summary, notams, notices, strikes, alerts] = await Promise.all(['data/summary.json', 'data/notams.json', 'notices.json', 'strikes.json', 'alerts.json'].map(g)); return cubaFacts({ summary, notams, notices, strikes, alerts }, now); }, cubaChanges, cubaStart],
+  cuba: [async () => { const g = (f) => get(`cuba-flight-tracker/main/public/${f}`), [summary, notams, notices, strikes, alerts, events] = await Promise.all(['data/summary.json', 'data/notams.json', 'notices.json', 'strikes.json', 'alerts.json', 'events.json'].map(g)); return cubaFacts({ summary, notams, notices, strikes, alerts, events }, now); }, cubaChanges, cubaStart],
   taiwan: [async () => taiwanFacts({ situation: await get('taiwan-tracker/main/situation.json') }, now), taiwanChanges, taiwanStart],
 };
 let sent = 0;
