@@ -1,5 +1,5 @@
 {
- "saved": "2026-12-30T00:39:15.627Z",
+ "saved": "2026-12-30T00:48:40.659Z",
  "cuba": {
   "ban": {
    "start": "2026-12-28T14:35:00Z",
@@ -27,5 +27,33 @@
  "taiwan": {
   "level": "none",
   "advice": 1
+ },
+ "mideast": {
+  "level": "attacks",
+  "fronts": {
+   "hormuz": "attacks",
+   "lebanon": "attacks",
+   "yemen": "war",
+   "gaza": "attacks",
+   "iraq": "tense",
+   "gulf": "attacks"
+  },
+  "advice": {
+   "Egypt": 2,
+   "Bahrain": 3,
+   "Israel": 3,
+   "Jordan": 3,
+   "Kuwait": 3,
+   "Oman": 3,
+   "Qatar": 3,
+   "Saudi Arabia": 3,
+   "United Arab Emirates": 3,
+   "Gaza": 4,
+   "Iran": 4,
+   "Iraq": 4,
+   "Lebanon": 4,
+   "Syria": 4,
+   "Yemen": 4
+  }
  }
 }
