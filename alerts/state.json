@@ -1,5 +1,5 @@
 {
- "saved": "2026-12-29T19:20:54.050Z",
+ "saved": "2026-12-30T00:39:15.627Z",
  "cuba": {
   "ban": {
    "start": "2026-12-28T14:35:00Z",
@@ -17,7 +17,12 @@
    }
   ],
   "advice": 3,
-  "staff": "none found"
+  "staff": "none found",
+  "area": {
+   "title": "US airlines barred from eastern Cuba",
+   "end": "2026-12-30T19:00:00Z",
+   "over": false
+  }
  },
  "taiwan": {
   "level": "none",
