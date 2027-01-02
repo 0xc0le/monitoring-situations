@@ -1,5 +1,5 @@
 {
- "saved": "2027-01-02T01:08:10.653Z",
+ "saved": "2027-01-02T02:50:48.201Z",
  "cuba": {
   "ban": {
    "start": "2026-12-28T14:35:00Z",
@@ -55,7 +55,13 @@
    "Syria": 4,
    "Yemen": 4,
    "West Bank": 3
-  }
+  },
+  "events": [
+   {
+    "date": "2027-01-02",
+    "label": "Iran fires missiles at Saudi Arabia and Kuwait"
+   }
+  ]
  },
  "watch": {
   "seen": {
