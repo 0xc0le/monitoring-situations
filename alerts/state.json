@@ -1,5 +1,5 @@
 {
- "saved": "2027-01-02T00:25:13.125Z",
+ "saved": "2027-01-02T00:27:53.220Z",
  "cuba": {
   "ban": {
    "start": "2026-12-28T14:35:00Z",
@@ -56,5 +56,20 @@
    "Yemen": 4,
    "West Bank": 3
   }
+ },
+ "watch": {
+  "seen": {
+   "iran-struck": "2027-01-02T00:27:52.808Z"
+  },
+  "feeds": [
+   "Al Jazeera: ok",
+   "Fox News: ok",
+   "NPR: ok",
+   "CBS News: ok",
+   "CBS News: ok",
+   "Sky News: ok",
+   "ABC News: ok",
+   "PBS News: ok"
+  ]
  }
 }
