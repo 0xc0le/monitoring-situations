@@ -23,7 +23,7 @@ const chat = '@' + channel.replace(/^@/, ''), now = Date.now();
 let state = await read('state.json').catch((e) => { if (e.code === 'ENOENT') return null; throw e; });     // a damaged file must not repost everything
 const save = async () => { state.saved = new Date().toISOString(); await fs.writeFile(here('state.json'), JSON.stringify(state, null, 1) + '\n'); };
 if (!state) {
-  await post(chat, 'Alerts are on. This channel posts when something big changes on the Cuba or Taiwan tracker, such as an FAA flight ban, a confirmed strike, a change in status or a new US travel advisory level.\n\nPosts can arrive minutes to hours after the news. Don’t rely on them for your safety.\n\nhttps://monitoringsituations.xyz');
+  await post(chat, 'Alerts are on. This channel posts when something big changes on the Cuba, Middle East or Taiwan tracker, such as an FAA flight ban, a confirmed strike, a change in status or a new US travel advisory level.\n\nPosts can arrive minutes to hours after the news. Don’t rely on them for your safety.\n\nhttps://monitoringsituations.xyz');
   state = {}; await save(); console.log('Welcome message posted');
 }
 
