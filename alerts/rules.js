@@ -36,10 +36,12 @@ export function taiwanFacts({ situation, travel }, now) {
   return { level: fresh && LEVEL[s.level] ? s.level : null, summary: s.summary, url: s.url, advice: ADVICE[level] ? level : null };
 }
 // Middle East: the headline status, each front's status and each country's US travel advisory level.
-export function mideastFacts({ situation: s, travel }, now) {
+export function mideastFacts({ situation: s, travel, events }, now) {
   const fresh = now - T(s.checked) < 14 * H, ok = (x) => fresh && FRONT[x?.level];
   return {
     level: ok(s) ? s.level : null, summary: s.summary, url: s.url,
+    // Timeline entries marked as major, because the status can't change again once it is at its highest.
+    events: (events || []).filter((e) => e.major === true && e.label && e.detail && now - T(e.date + 'T00:00:00Z') < 3 * 24 * H && T(e.date) <= now + 4 * H),
     fronts: (s.fronts || []).filter(ok).map(({ id, name, level, summary, url }) => ({ id, name, level, summary, url })),
     advice: travel?.places ? Object.fromEntries(Object.entries(travel.places).filter(([, a]) => ADVICE[a.level]).map(([n, a]) => [n, a.level])) : Object.fromEntries(Object.entries(s.advisories?.levels || {}).flatMap(([l, c]) => ADVICE[l] ? c.map((n) => [n, +l]) : [])),
   };
@@ -91,6 +93,7 @@ export function mideastChanges(was, f) {
   if (f.level && f.level !== was.level) step({ level: f.level }, was.level && `Status between Iran, the US and Israel changed from “${FRONT[was.level]}” to “${FRONT[f.level]}”. ${f.summary}\n\nSource: ${f.url}`);
   // A front posts only when it reaches or leaves open conflict. Smaller changes are saved quietly.
   for (const q of f.fronts) { const o = was.fronts?.[q.id]; if (o !== q.level) step({ fronts: { ...s.fronts, [q.id]: q.level } }, o && (q.level === 'war' || o === 'war') && `${q.name}: status ${RANK[q.level] > RANK[o] ? 'raised' : 'lowered'} from “${FRONT[o]}” to “${FRONT[q.level]}”. ${q.summary}\n\nSource: ${q.url}`); }
+  for (const e of f.events || []) if (!(s.events || []).some((k) => sameEvent(k, e))) step({ events: [...(s.events || []), { date: e.date, label: e.label }].slice(-60) }, `${e.label}. ${e.detail}\n\n${e.basis === 'official' ? 'Officially confirmed' : 'Reported by news media'}. Source: ${e.url}`);
   for (const dir of [1, -1]) {
     const c = Object.entries(f.advice).filter(([n, l]) => was.advice?.[n] && Math.sign(l - was.advice[n]) === dir);
     if (c.length) step({ advice: { ...s.advice, ...Object.fromEntries(c) } }, `US travel advisories ${dir > 0 ? 'raised' : 'lowered'}: ${c.map(([n, l]) => `${n} to Level ${l} of 4 (${ADVICE[l].toLowerCase()})`).join(', ')}.`);

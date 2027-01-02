@@ -3,6 +3,7 @@
 import fs from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { cubaFacts, cubaChanges, cubaStart, taiwanFacts, taiwanChanges, taiwanStart, mideastFacts, mideastChanges, mideastStart } from './rules.js';
+import { readFeeds, watchChanges } from './watch.js';
 
 const here = (f) => process.env.ALERTS_DIR ? `${process.env.ALERTS_DIR}/${f}` : fileURLToPath(new URL(f, import.meta.url));
 const RAW = process.env.RAW_BASE || 'https://raw.githubusercontent.com/0xc0le', API = process.env.TELEGRAM_BASE || 'https://api.telegram.org', TOKEN = (process.env.TELEGRAM_BOT_TOKEN || '').trim(), MAX = 6;
@@ -29,10 +30,23 @@ if (!state) {
 
 const SITES = {
   cuba: [async () => { const g = (f) => get(`cuba-flight-tracker/main/public/${f}`), [summary, notams, notices, strikes, alerts, events] = await Promise.all(['data/summary.json', 'data/notams.json', 'notices.json', 'strikes.json', 'alerts.json', 'events.json'].map(g)); return cubaFacts({ summary, notams, notices, strikes, alerts, events, travel: await maybe('cuba-flight-tracker/main/public/data/travel.json') }, now); }, cubaChanges, cubaStart],
-  mideast: [async () => mideastFacts({ situation: await get('mideast-tracker/main/situation.json'), travel: await maybe('mideast-tracker/main/data/travel.json') }, now), mideastChanges, mideastStart],
+  mideast: [async () => mideastFacts({ situation: await get('mideast-tracker/main/situation.json'), events: await get('mideast-tracker/main/events.json'), travel: await maybe('mideast-tracker/main/data/travel.json') }, now), mideastChanges, mideastStart],
   taiwan: [async () => taiwanFacts({ situation: await get('taiwan-tracker/main/situation.json'), travel: await maybe('taiwan-tracker/main/data/travel.json') }, now), taiwanChanges, taiwanStart],
 };
 let sent = 0;
+// Early reports come first. They must never stop the checked alerts below.
+try {
+  const feeds = process.env.NO_WATCH ? [] : await readFeeds(), up = feeds.filter((f) => f.state === 'ok').length;
+  if (feeds.length) {
+    console.log(`News feeds: ${feeds.map((f) => `${f.name} ${f.state}`).join(', ')}`);
+    const { out, next } = watchChanges(state.watch, feeds, now), states = feeds.map((f) => `${f.name}: ${f.state}`);
+    for (const c of out) if (c.text && sent < MAX) { await post(chat, c.text); sent++; state.watch = { ...c.next, feeds: states }; await save(); console.log(`watch: posted: ${c.text.split('\n')[0]}`); }
+    // Saved only when something moved, so that quiet runs add no commits. A topic that stays in the news is refreshed every 3 hours.
+    const moved = Object.entries(next.seen).some(([k, t]) => Date.parse(t) - Date.parse(state.watch?.seen?.[k] || 0) > 3 * 3600e3);
+    if (out.length || moved || !state.watch || String(state.watch.feeds) !== String(states)) { state.watch = { ...next, feeds: states }; await save(); }
+    if (up < 3) { console.log('Too few news feeds could be read'); process.exitCode = 1; }
+  }
+} catch (e) { console.log(`watch: ${e.message}`); process.exitCode = 1; }
 for (const [name, [load, diff, start]] of Object.entries(SITES)) {
   try {
     const f = await load();
