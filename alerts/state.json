@@ -1,5 +1,5 @@
 {
- "saved": "2027-01-02T00:20:49.346Z",
+ "saved": "2027-01-02T00:25:13.125Z",
  "cuba": {
   "ban": {
    "start": "2026-12-28T14:35:00Z",
@@ -29,7 +29,7 @@
   "advice": 1
  },
  "mideast": {
-  "level": "attacks",
+  "level": "war",
   "fronts": {
    "hormuz": "attacks",
    "lebanon": "attacks",
