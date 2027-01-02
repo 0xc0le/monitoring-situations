@@ -11,11 +11,20 @@ const read = (f) => fs.readFile(here(f), 'utf8').then(JSON.parse);
 const maybe = (u) => get(u).catch(() => null);
 const get = async (u) => { const r = await fetch(`${RAW}/${u}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`${u}: HTTP ${r.status}`); return r.json(); };
 
+// Tries up to four times, because one dropped connection must not hold an alert back until the next run.
+const WAIT = +(process.env.RETRY_MS ?? 4000);
 async function post(chat, text) {
-  let r, d;
-  try { r = await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, link_preview_options: { is_disabled: true } }), signal: AbortSignal.timeout(20000) }); d = await r.json(); }
-  catch { throw new Error('Telegram could not be reached'); }       // the original error can contain the token, so it is never shown
-  if (!d?.ok) throw new Error(`Telegram refused the message: ${String(d?.description || r.status).replaceAll(TOKEN, '***')}`);
+  for (let i = 1; ; i++) {
+    let r, d, wait = WAIT * i;
+    try { r = await fetch(`${API}/bot${TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text, link_preview_options: { is_disabled: true } }), signal: AbortSignal.timeout(20000) }); d = await r.json(); }
+    catch { d = null; }       // the original error can contain the token, so it is never shown
+    if (d?.ok) return;
+    const busy = r?.status === 429, again = !d || busy || r.status >= 500;
+    if (busy) wait = Math.min(60, +d?.parameters?.retry_after || 5) * 1000;
+    if (again && i < 4) { console.log(`Telegram did not answer, try ${i}`); await new Promise((ok) => setTimeout(ok, wait)); continue; }
+    if (!d) throw new Error('Telegram could not be reached');
+    throw new Error(`Telegram refused the message: ${String(d.description || r.status).replaceAll(TOKEN, '***')}`);
+  }
 }
 
 const { channel } = await read('config.json');

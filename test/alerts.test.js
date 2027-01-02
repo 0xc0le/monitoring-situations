@@ -61,20 +61,20 @@ test('Taiwan: status change alerts, stale or unknown status does not', () => {
   assert.match(taiwanChanges(was, s('drill'))[0].text, /from “No major operation” to “Major drill”\. China declares/);
 });
 test('sending: welcome once, no repeats, retries after a refusal, never leaks the token', async () => {
-  const posts = []; let refuse = false, level = 'none';
+  const posts = []; let refuse = false, level = 'none', drop = 0;
   const srv = http.createServer((q, r) => {
-    if (q.url.startsWith('/bot')) { let b = ''; q.on('data', (d) => b += d).on('end', () => { if (refuse) { r.writeHead(403); return r.end(`{"ok":false,"description":"bad token SECRET123"}`); } posts.push(JSON.parse(b)); r.end('{"ok":true}'); }); return; }
+    if (q.url.startsWith('/bot')) { let b = ''; q.on('data', (d) => b += d).on('end', () => { if (drop) { drop--; return q.socket.destroy(); } if (refuse) { r.writeHead(403); return r.end(`{"ok":false,"description":"bad token SECRET123"}`); } posts.push(JSON.parse(b)); r.end('{"ok":true}'); }); return; }
     const now = new Date().toISOString(), d = data({ checked: now, bans: [] }), f = q.url.split('/').at(-1);
     r.end(JSON.stringify(f === 'situation.json' ? { level, checked: now, summary: 'S.', url: 'https://x.test', advisory: { level: 1 } } : { 'summary.json': d.summary, 'notams.json': d.notams, 'notices.json': d.notices, 'strikes.json': d.strikes, 'alerts.json': d.alerts, 'events.json': [] }[f]));
   });
   await new Promise((r) => srv.listen(0, r)); const b = `http://localhost:${srv.address().port}`, dir = await fs.mkdtemp(path.join(os.tmpdir(), 'al-'));
-  const go = (env = {}) => new Promise((r) => execFile(process.execPath, [new URL('../alerts/send.js', import.meta.url).pathname], { env: { ...process.env, ALERTS_DIR: dir, RAW_BASE: b, TELEGRAM_BASE: b, TELEGRAM_BOT_TOKEN: 'SECRET123', NO_WATCH: '1', ...env } }, (e, o, x) => r([e?.code || 0, o + x])));
+  const go = (env = {}) => new Promise((r) => execFile(process.execPath, [new URL('../alerts/send.js', import.meta.url).pathname], { env: { ...process.env, ALERTS_DIR: dir, RAW_BASE: b, TELEGRAM_BASE: b, TELEGRAM_BOT_TOKEN: 'SECRET123', NO_WATCH: '1', RETRY_MS: '5', ...env } }, (e, o, x) => r([e?.code || 0, o + x])));
   await fs.writeFile(dir + '/config.json', '{"channel":""}'); assert.equal((await go())[0], 0); assert.equal(posts.length, 0);
   await fs.writeFile(dir + '/config.json', '{"channel":"testchan"}'); assert.equal((await go({ TELEGRAM_BOT_TOKEN: '' }))[0], 0); assert.equal(posts.length, 0);
   await go(); assert.equal(posts.length, 1); assert.equal(posts[0].chat_id, '@testchan'); assert.match(posts[0].text, /Alerts are on/);
   await go(); assert.equal(posts.length, 1);
   level = 'drill'; refuse = true; const [code, out] = await go(); assert.equal(code, 1); assert.ok(!out.includes('SECRET123')); assert.match(out, /refused/);
-  refuse = false; await go(); assert.equal(posts.length, 2); assert.match(posts[1].text, /TAIWAN/); await go(); assert.equal(posts.length, 2);
+  refuse = false; drop = 4; assert.equal((await go())[0], 1); assert.equal(posts.length, 1); drop = 2; assert.equal((await go())[0], 0); assert.equal(posts.length, 2); assert.match(posts[1].text, /TAIWAN/); await go(); assert.equal(posts.length, 2);
   await fs.writeFile(dir + '/state.json', '{broken'); assert.equal((await go())[0], 1); assert.equal(posts.length, 2); srv.close();
 });
 test('Middle East: headline, open conflict on a front and travel advice', async () => {
